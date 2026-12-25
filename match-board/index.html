@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl"><head><meta charset="utf-8">
+<title>לוח שידור כדורגל</title>
+<meta name="claude:search" content="A Hebrew live football commentary board. A green pitch shows both starting elevens with shirt numbers and season stats, benches on each side, a match clock and score. Right-clicking or long-pressing a player logs goals, assists, cards and substitutions, which appear on a timeline under the pitch; tapping opens the profile and dragging moves a player. Sections below cover coaches, referees and team facts. Also called a match tracker or lineup board.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0d1a13);--ink:light-dark(#10231a,#eaf4ee);--soft:light-dark(#edf3ef,#18291f);--mut:light-dark(#50655a,#a3b9ad);--line:light-dark(#cfdcd4,#2c4236);--deep:#0f4027;--grass:#2c8a4b;--grass2:#318f50;--yel:#ffd21f;--red:#e0202b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,Arial,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;border-radius:8px}
+:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+h1,h2,h3,p,ul{margin:0;padding:0}ul{list-style:none}
+.num,.clock,.score{font-variant-numeric:tabular-nums}
+/* header */
+#board{background:var(--deep);color:#fff;padding:12px 16px 20px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.bar h1{font-size:17px;font-weight:700;margin-inline-end:auto}
+.bar select,.bar input{height:44px;border:1px solid #ffffff55;background:#0a2f1c;color:#fff;border-radius:8px;padding:0 10px;font-size:16px;max-width:100%}
+.bar input::placeholder{color:#c5dccf}
+.btn{min-height:44px;padding:0 14px;border:1px solid #ffffff55;color:#fff;font-weight:500}
+.btn:hover{background:#ffffff1f}.btn.main{background:#fff;color:#0f4027;font-weight:700}
+.find{position:relative;flex:0 1 230px}.find input{width:100%}
+#hits{position:absolute;top:48px;inset-inline:0;z-index:30;background:#fff;color:#10231a;border-radius:8px;box-shadow:0 8px 24px #0006;overflow:hidden}
+#hits button{display:flex;gap:10px;align-items:center;width:100%;min-height:44px;padding:4px 10px;text-align:start;border-radius:0}#hits button:hover,#hits button:first-child{background:#e2efe7}
+.top{display:grid;grid-template-columns:1fr auto 1fr;gap:16px;align-items:center;margin-bottom:12px}
+.tm{font-size:clamp(18px,2.6vw,34px);font-weight:800;line-height:1.1}
+.tm.away{text-align:end}.tm small{display:block;font-size:14px;font-weight:400;margin-top:4px;line-height:1.35}
+.mid{text-align:center}.score{font-size:clamp(38px,5vw,60px);font-weight:800;line-height:1;direction:rtl;white-space:nowrap}
+.score small{font-size:18px;font-weight:500;display:block}
+.clock{font-size:24px;font-weight:700;color:#fff;min-height:44px;padding:0 10px}
+.ctl{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+/* pitch */
+.play{display:grid;gap:12px;grid-template-columns:1fr 1fr}
+#pitch{order:-1;grid-column:1/-1;position:relative;height:clamp(780px,150vw,940px);direction:ltr;border:2px solid #ffffffb0;border-radius:4px;background:repeating-linear-gradient(0deg,var(--grass) 0 8.33%,var(--grass2) 8.33% 16.66%);overflow:hidden}
+#pitch svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.tok{display:flex;flex-direction:column;align-items:center;position:absolute;transform:translate(-50%,-50%);width:74px;padding:0;color:#fff;text-align:center;direction:rtl;line-height:1.15}
+.shirt{position:relative;display:grid;place-items:center;width:40px;height:40px;margin:0 auto 2px;border-radius:50%;font-weight:800;font-size:18px;border:2px solid #fff;box-shadow:0 2px 5px #0005}
+.tok b{display:block;font-size:14px;font-weight:700;text-shadow:0 1px 2px #0009;white-space:nowrap;width:max-content}
+.tok.sel .shirt{outline:4px solid var(--yel)}.tok.off .shirt{background:#5c665f!important;color:#fff!important}.tok.off b,.tok.off .chips{opacity:.6}
+.chips{display:flex;justify-content:center;gap:2px;margin-top:2px}.tok .chips{width:max-content}
+.chips i{font-style:normal;font-size:13px;line-height:17px;padding:0 4px;border-radius:3px;background:#fff;color:#10231a;font-weight:500;white-space:nowrap}.chips i.y{background:var(--yel)}
+.bd{position:absolute;top:-6px;display:flex;gap:2px}.bd.r{right:-13px}.bd.l{left:-13px}
+.cy,.cr{display:inline-block;width:12px;height:17px;border-radius:2px;background:var(--yel);box-shadow:0 0 0 1px #0006}.cr{background:var(--red)}
+.ball{display:inline-grid;place-items:center;min-width:19px;height:19px;border-radius:50%;background:#fff;color:#111;border:2px solid #111;font-size:13px;line-height:1;font-weight:700}
+.warn{position:absolute;top:-13px;left:50%;transform:translateX(-50%);background:var(--red);color:#fff;font-size:13px;line-height:16px;padding:0 5px;border-radius:3px;white-space:nowrap;font-weight:500}
+.up{color:#8dffb4;font-weight:800}.down{color:#ffb3b3;font-weight:800}
+/* timeline */
+#tl{order:-1;grid-column:1/-1;overflow-x:auto;background:#0a2f1c;border-radius:8px;direction:rtl}
+#tli{position:relative;height:136px;min-width:860px}
+.ax{position:absolute;top:59px;right:14px;left:14px;height:18px;border-radius:4px;background:#ffffff26}
+.ax i{position:absolute;top:0;bottom:0;right:0;background:#2c8a4b;border-radius:4px}
+.ax span{position:absolute;transform:translateX(50%);font-size:13px;line-height:18px;color:#fff}
+.pt{position:absolute;top:65px;width:6px;height:6px;border-radius:50%;background:#fff;transform:translateX(50%)}
+.te{position:absolute;height:25px;display:flex;gap:4px;align-items:center;padding:0 7px;border-radius:5px;font-size:13px;white-space:nowrap;border:1px solid #ffffff80;overflow:hidden}
+.te .ball{min-width:14px;height:14px;border-width:3px}.te .cy,.te .cr{width:9px;height:13px;flex:none}.te:hover{border-color:#fff;outline:1px solid #fff}
+.tl0{position:absolute;inset-inline:14px;top:20px;font-size:14px;color:#dcebe2;text-align:center}
+/* quick menu */
+#menu{position:fixed;z-index:35;width:264px;max-height:min(440px,90vh);overflow:auto;background:var(--bg);color:var(--ink);border-radius:12px;box-shadow:0 10px 34px #000a;padding:8px;user-select:none}#menu[hidden]{display:none}
+#menu p{font-weight:700;padding:2px 6px 8px;line-height:1.25}
+#menu .acts{grid-template-columns:1fr 1fr;margin:0}#menu .pl{min-height:42px}#menu .big{grid-column:1/-1}
+.tok,.bench li button{-webkit-touch-callout:none;user-select:none;touch-action:manipulation}
+.tok[data-p]{cursor:grab;touch-action:none}.tok.drag{z-index:5;cursor:grabbing}.tok.drag .shirt{transform:scale(1.15);box-shadow:0 6px 14px #0008}.tok.drop .shirt{outline:4px solid #fff}
+.fm{display:flex;gap:8px;align-items:center;padding:6px 10px;font-size:14px;color:#fff}.fm select{flex:1;min-height:44px;background:#0f4027;color:#fff;border:1px solid #ffffff55;border-radius:8px;padding:0 8px;font-size:16px}
+/* bench */
+.bench h2{font-size:17px;padding:8px 10px;border-radius:8px 8px 0 0;display:flex;justify-content:space-between;align-items:center;gap:6px}
+.bench{background:#0a2f1c;border-radius:8px;align-self:start}
+.bench h3{font-size:14px;font-weight:500;color:#c5dccf;padding:8px 10px 2px}
+.bench li button,.bench summary{display:flex;gap:8px;align-items:center;width:100%;min-height:44px;padding:4px 10px;color:#fff;text-align:start;border-radius:0;cursor:pointer}
+.bench li button:hover,.bench li .sel{background:#ffffff1f}
+.bench li .num{flex:0 0 26px;font-weight:800;font-size:17px;text-align:center}
+.bench li span.nm{flex:1;line-height:1.2;font-size:15px}.bench li small{display:block;font-size:13px;color:#c5dccf}
+.key{margin-top:10px;font-size:14px;color:#dcebe2}
+/* card */
+#card{position:fixed;z-index:20;inset-inline:0;bottom:0;max-height:76vh;overflow:auto;background:var(--bg);color:var(--ink);box-shadow:0 0 30px #0008;border-radius:14px 14px 0 0;padding:14px 16px 20px}
+#card[hidden]{display:none}
+.hd{display:flex;gap:12px;align-items:center}.hd .shirt{flex:none;margin:0;width:52px;height:52px;font-size:22px}
+.hd h2{font-size:23px;line-height:1.1;flex:1}.hd h2 small{display:block;font-size:14px;font-weight:400;color:var(--mut);margin-top:3px;line-height:1.35}
+.x{width:44px;height:44px;font-size:26px;line-height:1;flex:none}
+.acts{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:12px 0}
+.acts button,.pl{min-height:48px;background:var(--soft);font-weight:700;padding:4px 8px}
+.acts button:hover,.pl:hover{outline:2px solid var(--ink)}
+.acts .ay{background:var(--yel);color:#111}.acts .ar{background:var(--red);color:#fff}.acts .ag{background:#1d7a41;color:#fff}
+.st{display:flex;flex-wrap:wrap;gap:4px 18px;margin:8px 0}.st div{font-size:14px;color:var(--mut)}.st b{display:block;font-size:26px;line-height:1.1;color:var(--ink)}.st em{font-style:normal;font-size:14px;color:light-dark(#1d7a41,#7fe0a2)}
+.pl{display:flex;gap:10px;align-items:center;width:100%;margin-top:5px;text-align:start;font-weight:500}.pl .num{font-weight:800;width:28px}
+#card h3{font-size:15px;margin-top:12px}#card li{padding:3px 0}
+.lnk{min-height:44px;padding:0 10px;text-decoration:underline;text-underline-offset:4px;color:inherit;font-size:15px}
+/* below */
+.band{padding:28px 16px}.band.alt{background:var(--soft)}.in{max-width:1240px;margin:auto}
+.band h2{font-size:27px;line-height:1.1;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;margin-bottom:10px}
+.two{display:grid;gap:28px;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+.two h3{font-size:19px;margin:0 0 4px}.two h4{font-size:16px;margin:16px 0 4px}
+.ln li{padding:5px 0;border-bottom:1px solid var(--line);max-width:75ch}
+.tc{display:flex;align-items:center;gap:8px}.dot{width:14px;height:14px;border-radius:50%;border:1px solid var(--mut);flex:none}
+.ev{display:grid;grid-template-columns:58px 22px 1fr auto;gap:8px;align-items:center;border-bottom:1px solid var(--line);min-height:48px}.ev>b{font-size:18px}
+.res{display:grid;grid-template-columns:30px 46px 1fr;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line)}
+.rz{display:inline-grid;place-items:center;width:27px;height:27px;border-radius:5px;font-weight:700;font-size:15px;background:#6a746e;color:#fff}.rz.נ{background:#1d7a41}.rz.ה{background:#c41f29}
+.form{display:flex;gap:4px;align-items:center}
+nav{display:flex;gap:4px;overflow-x:auto;background:var(--bg);border-bottom:1px solid var(--line);padding:0 12px}nav a{flex:none;color:inherit;text-decoration:none;font-weight:500;padding:12px 10px}nav a:hover{text-decoration:underline}
+/* dialog */
+dialog{border:0;border-radius:14px;padding:18px;width:min(620px,calc(100vw - 24px));max-height:88vh;background:var(--bg);color:var(--ink)}dialog::backdrop{background:#0009}
+dialog h2{font-size:22px;margin-bottom:10px}.fs{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.fs label{font-size:14px;color:var(--mut)}.fs .w{grid-column:1/-1}
+.fs input,.fs textarea,.fs select{display:block;width:100%;min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:var(--ink);padding:8px 10px;font-size:16px}.fs input[type=color]{padding:4px}
+.fs textarea{min-height:120px;resize:vertical}
+.ok{display:flex;gap:8px;margin-top:14px}.ok button{min-height:48px;padding:0 20px;background:var(--soft);font-weight:700}.ok .go{background:#1d7a41;color:#fff}.ok .rm{margin-inline-start:auto;background:none;color:light-dark(#b3141f,#ff9aa0)}
+#toast{position:fixed;z-index:40;top:12px;left:50%;transform:translateX(-50%);background:#10231a;color:#fff;border:1px solid #ffffff66;border-radius:10px;padding:4px 14px;display:flex;gap:10px;align-items:center;min-height:48px;box-shadow:0 6px 20px #0007;max-width:calc(100vw - 24px)}#toast[hidden]{display:none}#toast button{color:var(--yel);font-weight:700;min-height:44px;padding:0 8px}
+#net{font-size:14px;color:#dcebe2}#net.bad{background:var(--yel);color:#111;padding:4px 10px;border-radius:6px}
+@media(min-width:900px){#pitch{height:clamp(470px,calc(100vh - 362px),720px);background:repeating-linear-gradient(90deg,var(--grass) 0 8.33%,var(--grass2) 8.33% 16.66%)}.tok{width:9.4%}
+#card{top:196px;bottom:0;max-height:none;width:370px;border-radius:14px 14px 0 0}#card.home{inset-inline:0 auto}#card.away{inset-inline:auto 0}}
+@media(min-width:1200px){.play{grid-template-columns:220px 1fr 220px}#pitch{grid-column:2;grid-row:1}#tl{grid-column:2;grid-row:2}.bench.R{grid-column:1;grid-row:1/3}.bench.L{grid-column:3;grid-row:1/3}.bench{max-height:calc(clamp(470px,calc(100vh - 362px),720px) + 148px);overflow:auto}}
+@media(max-width:600px){.top{gap:8px}.find{flex:1 1 100%}.bench li .num{flex-basis:22px}}
+</style></head><body>
+<div id="board">
+ <div class="bar"><h1>לוח שידור</h1><span id="net" role="status"></span>
+  <div class="find"><input id="q" type="search" autocomplete="off" placeholder="חיפוש מספר או שם" aria-label="חיפוש שחקן לפי מספר או שם"><div id="hits"></div></div>
+  <select id="pickm" aria-label="בחירת משחק"></select><button class="btn" data-a="newMatch">משחק חדש</button><claude-share></claude-share></div>
+ <div class="top" id="top"></div>
+ <div class="play" id="play"></div>
+ <p class="key">מתחת לכל שם: ש = שערים, ב = בישולים, רקע צהוב = כרטיסים צהובים העונה. בשוערים: כמה ספגו וכמה משחקים עם שער נקי. לחיצה ימנית על שחקן (בטלפון: לחיצה ארוכה) פותחת תפריט מהיר לשער, בישול, כרטיסים וחילוף. לחיצה רגילה פותחת את הכרטיס שלו. להזזת שחקן גוררים אותו; גרירה על חבר לקבוצה מחליפה ביניהם.</p>
+</div>
+<nav aria-label="חלקי הדף"><a href="#events">מהלך המשחק</a><a href="#coaches">מאמנים</a><a href="#refs">שופטים</a><a href="#teams">הקבוצות</a><a href="#h2h">מפגשי עבר</a></nav>
+<main id="info"></main>
+<aside id="card" hidden aria-label="כרטיס שחקן"></aside>
+<div id="menu" hidden role="menu"></div>
+<div id="toast" hidden role="status"></div>
+<dialog id="dlg"><form id="frm"><h2 id="dt"></h2><div class="fs" id="ff"></div><div class="ok"><button class="go">שמירה</button><button type="button" data-a="closeDlg">ביטול</button><button type="button" class="rm" id="drm" data-a="remove">מחיקה</button></div></form></dialog>
+<script>
+{
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const LS={get(k,d){try{return JSON.parse(localStorage.getItem('shidur:'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('shidur:'+k,JSON.stringify(v))}catch{}}};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const other=s=>s==='home'?'away':'home';
+
+// ---- storage: edits show at once, then go to the cloud; unsent edits wait in this browser
+let docs=LS.get('docs',{}),pend=LS.get('pend',{}),db=null,busy=false,wait=1500,mid=LS.get('mid',null),unsub=[],ready=false;
+const at=p=>p in pend?pend[p]:docs[p]??null;
+const under=pre=>[...new Set([...Object.keys(docs),...Object.keys(pend)])].filter(p=>p.startsWith(pre)&&!p.slice(pre.length).includes('/')&&at(p)).map(p=>({id:p.slice(pre.length),...at(p)}));
+function save(p,v){pend[p]=v;LS.set('pend',pend);render();flush()}
+function net(t,bad){$('net').textContent=t;$('net').className=bad?'bad':''}
+async function flush(){
+ if(busy)return;const n=Object.keys(pend).length;
+ if(!db){if(n)net('נשמר בדפדפן הזה בלבד',true);return}
+ busy=true;
+ try{for(let p;p=Object.keys(pend)[0];){const v=pend[p];await(v===null?db.doc(p).delete():db.doc(p).set(v));
+   if(pend[p]===v){if(v===null)delete docs[p];else docs[p]=v;delete pend[p]}LS.set('pend',pend);LS.set('docs',docs)}
+  wait=1500;net('הכול נשמר')}
+ catch(e){net('עוד לא נשמר בענן, מנסה שוב',true);setTimeout(flush,wait);wait=Math.min(wait*2,30000)}
+ busy=false}
+function take(pre,s){if(s.metadata?.fromCache&&!s.docs.length)return;
+ for(const p of Object.keys(docs))if(p.startsWith(pre)&&!p.slice(pre.length).includes('/'))delete docs[p];
+ s.docs.forEach(d=>docs[pre+d.id]=JSON.parse(JSON.stringify(d.data())));LS.set('docs',docs);ready=true;
+ if(pre==='matches/')choose();render()}
+const lost=()=>net('אין חיבור לענן, עובדים מהעותק בדפדפן',true);
+function choose(){const l=under('matches/');if(l.some(m=>m.id===mid))return;const t=Date.now()-6*36e5;
+ l.sort((a,b)=>a.kick<b.kick?-1:1);go((l.find(m=>+new Date(m.kick)>t)||l.at(-1))?.id??null)}
+function go(id){if(mn)hideMenu();mid=id;LS.set('mid',id);sel=null;pick=null;unsub.forEach(f=>f());unsub=[];
+ if(db&&id)for(const c of['squads','players','events']){const pre=`matches/${id}/${c}/`;unsub.push(db.collection(pre.slice(0,-1)).onSnapshot(s=>take(pre,s),lost))}
+ render()}
+
+// ---- match model
+let sel=null,pick=null,M,P,E,V;
+const PH=['pre','h1','ht','h2','fe','e1','e2','pk','ft'],RUN={h1:[0,45],h2:[45,90],e1:[90,105],e2:[105,120]};
+const PN={pre:'לפני המשחק',h1:'מחצית ראשונה',ht:'הפסקה',h2:'מחצית שנייה',fe:'סוף 90 הדקות',e1:'הארכה, חלק ראשון',e2:'הארכה, חלק שני',pk:'פנדלים',ft:'המשחק הסתיים'};
+const NX={pre:[['h1','שריקת פתיחה']],h1:[['ht','סוף מחצית']],ht:[['h2','פתיחת מחצית שנייה']],h2:[['fe','סוף 90 דקות']],fe:[['e1','להארכה'],['ft','סיום המשחק']],e1:[['e2','חלק שני של ההארכה']],e2:[['pk','לפנדלים'],['ft','סיום המשחק']],pk:[['ft','סיום המשחק']],ft:[]};
+const TY={goal:'שער',pen:'שער בפנדל',og:'שער עצמי',y:'צהוב',r:'אדום',sub:'חילוף',pin:'פנדל בהכרעה: בפנים',pout:'פנדל בהכרעה: החמצה',note:'הערה'};
+function secs(){const c=M.clock,r=RUN[c.ph];return r?Math.max(0,r[0]*60+(Date.now()-c.start)/1000):0}
+function now(){const ph=M.clock.ph,r=RUN[ph];if(!r)return{ph,m:{pre:0,ht:45,fe:90,pk:120,ft:M.clock.last||90}[ph],x:0};
+ const m=Math.floor(secs()/60)+1;return m>r[1]?{ph,m:r[1],x:m-r[1]}:{ph,m,x:0}}
+const mt=e=>e.ph==='pre'?'לפני':e.ph==='pk'?'פנ׳':'\u2066'+e.m+(e.x?'+'+e.x:'')+"'\u2069";
+function model(){
+ M=at('matches/'+mid);if(!M)return;
+ M=JSON.parse(JSON.stringify(M));M.clock??={ph:'pre'};
+ for(const s of['home','away']){const t=M[s]??={};t.name??='קבוצה';t.color??=s==='home'?'#c8202b':'#1d4fb8';t.formation??='4-3-3';t.xi=Array.from({length:11},(_,i)=>t.xi?.[i]??null);t.coach??={};t.info??='';t.games??=''}
+ // squads/home and squads/away hold loaded data; players/<id> holds only what was edited here, and wins
+ P={};for(const s of['home','away'])for(const[id,p]of Object.entries(at(`matches/${mid}/squads/${s}`)?.players||{}))P[id]={...p,id,side:s};
+ for(const p of under(`matches/${mid}/players/`))if(p.gone)delete P[p.id];else P[p.id]={...P[p.id],...p};
+ E=under(`matches/${mid}/events/`).sort((a,b)=>PH.indexOf(a.ph)-PH.indexOf(b.ph)||a.m-b.m||a.x-b.x||a.at-b.at);
+ V={home:{xi:M.home.xi.slice(),out:{},in:{}},away:{xi:M.away.xi.slice(),out:{},in:{}},sc:{home:0,away:0},pk:{home:0,away:0},t:{}};
+ for(const e of E){const v=V[e.side],t=V.t[e.p]??={g:0,a:0,y:0,r:0,og:0};
+  if(e.type==='sub'){const i=v.xi.indexOf(e.p);if(i>=0){v.xi[i]=e.p2;v.out[e.p]=e;v.in[e.p2]=e}}
+  if(e.type==='goal'||e.type==='pen'){V.sc[e.side]++;t.g++;if(e.p2)(V.t[e.p2]??={g:0,a:0,y:0,r:0,og:0}).a++}
+  if(e.type==='og'){V.sc[other(e.side)]++;t.og++}
+  if(e.type==='pin')V.pk[e.side]++;
+  if(e.type==='y'&&++t.y===2)t.r=1;if(e.type==='r')t.r=1}
+}
+const last=p=>p.short||p.name.split(' ').at(-1);
+const T=id=>V.t[id]||{g:0,a:0,y:0,r:0,og:0};
+const nm=(e,k='p')=>e[k]==='coach-'+e.side?(M[e.side].coach.name||'')+' (מאמן)':P[e[k]]?.name||'שחקן שנמחק';
+function ink(h){const n=parseInt((h||'#000000').slice(1),16);return(n>>16)*.3+(n>>8&255)*.59+(n&255)*.11>150?'#111':'#fff'}
+const kit=s=>{const c=/^#[0-9a-f]{6}$/i.test(M[s].color)?M[s].color:'#444444';return`background:${c};color:${ink(c)}`};
+const gk=p=>/שוער/.test(p.pos||'');
+const chips=p=>{const c=[];if(p.noplay)return'';if(gk(p)){c.push(`<i>${+p.conceded||0} ספג</i>`,`<i>${+p.clean||0} נקי</i>`)}else{if(+p.goals)c.push(`<i>${+p.goals}ש</i>`);if(+p.assists)c.push(`<i>${+p.assists}ב</i>`)}
+ if(+p.yellow&&!gk(p))c.push(`<i class="y">${+p.yellow}</i>`);return c.length?`<span class="chips">${c.join('')}</span>`:''};
+const live=(id,on)=>{const t=T(id);return(t.g?`<span class="ball" title="שערים היום">${t.g}</span>`:'')+(t.y?`<span class="cy" title="צהוב היום"></span>`:'')+(t.r?`<span class="cr" title="אדום היום"></span>`:'')};
+
+// ---- drawing
+const wide=matchMedia('(min-width:900px)');
+function spots(f){const r=[1,...String(f).split('-').map(Number).filter(n=>n>0)];const out=[];r.forEach((n,i)=>{for(let k=0;k<n;k++)out.push([.055+i*(.385/(r.length-1||1)),n===1?.5:n===2?.32+k*.36:.12+k*.76/(n-1)])});while(out.length<11)out.push([.47,.5]);return out.slice(0,11)}
+// places dragged by hand, by slot, as [depth from own goal, right to left]; they belong to one formation
+const moved=s=>M[s].xyf===M[s].formation&&M[s].xy||{};
+const place=s=>{const sp=spots(M[s].formation),m=moved(s);return sp.map((p,i)=>Array.isArray(m[i])?m[i]:p)};
+function yx(s,x,y){const right=(s==='home')!==!!M.swap;return(wide.matches?right?[1-x,y]:[x,1-y]:right?[1-y,1-x]:[y,x]).map(v=>+Math.max(.03,Math.min(.97,v)).toFixed(3))}
+function xy(s,[d,l]){const right=(s==='home')!==!!M.swap;return wide.matches?right?[1-d,l]:[d,1-l]:right?[1-l,1-d]:[l,d]}
+const lines=()=>wide.matches?'<svg viewBox="0 0 105 68" preserveAspectRatio="none" fill="none" stroke="#ffffffb0" stroke-width=".3"><path d="M52.5 0V68M0 13.8H16.5V54.2H0M105 13.8H88.5V54.2H105M0 24.8H5.5V43.2H0M105 24.8H99.5V43.2H105"/><circle cx="52.5" cy="34" r="9.15"/></svg>'
+ :'<svg viewBox="0 0 68 105" preserveAspectRatio="none" fill="none" stroke="#ffffffb0" stroke-width=".3"><path d="M0 52.5H68M13.8 0V16.5H54.2V0M13.8 105V88.5H54.2V105M24.8 0V5.5H43.2V0M24.8 105V99.5H43.2V105"/><circle cx="34" cy="52.5" r="9.15"/></svg>';
+function tok(s,id,i,pos){const[x,y]=xy(s,pos),st=`left:${x*100}%;top:${y*100}%`,p=P[id];
+ if(!p)return`<button class="tok" style="${st}" data-a="slot" data-s="${s}" data-i="${i}"><span class="shirt" style="background:#0003">+</span><b>בחירת שחקן</b></button>`;
+ return`<button class="tok ${sel===id?'sel':''} ${T(id).r?'off':''}" style="${st}" data-a="open" data-p="${esc(id)}" aria-label="${esc(p.num+' '+p.name)}"><span class="shirt num" style="${kit(s)}">${esc(p.num)}<span class="bd r">${live(id)}</span>${V[s].in[id]?`<span class="bd l up" title="נכנס">▲</span>`:''}${p.flag&&M.clock.ph==='pre'?`<span class="warn">${esc(p.flag)}</span>`:''}</span><b>${esc(last(p))}</b>${chips(p)}</button>`}
+const row=(p,x='')=>`<li><button data-a="open" data-p="${esc(p.id)}" class="${sel===p.id?'sel':''}"><span class="num">${esc(p.num)}</span><span class="nm">${esc(p.name)}<small>${esc(x||p.pos||'')}</small></span>${live(p.id)}${chips(p)}</button></li>`;
+const ordr=p=>{const i=[/שוער/,/מגן|בלם/,/קשר/,/כנף/,/חלוץ/].findIndex(r=>r.test(p.pos||''));return i<0?9:i};
+const benchOf=s=>Object.values(P).filter(p=>p.side===s&&!V[s].xi.includes(p.id)&&!V[s].out[p.id]&&!p.out).sort((a,b)=>ordr(a)-ordr(b)||a.num-b.num);
+function bench(s){const off=Object.keys(V[s].out).filter(id=>P[id]),outs=Object.values(P).filter(p=>p.side===s&&p.out&&!V[s].xi.includes(p.id));
+ return`<section class="bench ${(s==='home')!==!!M.swap?'R':'L'}"><h2 style="${kit(s)}"><span>ספסל ${esc(M[s].short||M[s].name)} (${benchOf(s).length})</span><span class="num" style="font-size:14px;font-weight:500">חילופים: ${Object.keys(V[s].in).length}</span></h2><label class="fm">מערך<select data-f="${s}" id="fm-${s}">${[...new Set([M[s].formation,'4-4-2','4-3-3','4-2-3-1','4-1-4-1','4-3-1-2','4-3-2-1','4-5-1','3-5-2','3-4-3','3-4-2-1','3-4-1-2','5-3-2','5-4-1'])].map(f=>`<option dir="ltr">${esc(f)}</option>`).join('')}</select></label>${Object.keys(moved(s)).length?`<button class="lnk" data-a="unmove" data-s="${s}">החזרת כולם לעמדות המערך</button>`:''}<ul>${benchOf(s).map(p=>row(p)).join('')}</ul>
+ ${off.length?`<h3>הוחלפו</h3><ul>${off.map(id=>row(P[id],`יצא בדקה ${mt(V[s].out[id])}`)).join('')}</ul>`:''}
+ ${outs.length?`<details ${LS.get('outs',1)?'open':''}><summary>לא בסגל (${outs.length})</summary><ul>${outs.map(p=>row(p,p.out)).join('')}</ul></details>`:''}
+ <button class="lnk" data-a="addP" data-s="${s}">הוספת שחקן</button></section>`}
+const li=t=>String(t||'').split('\n').map(x=>x.trim()).filter(Boolean);
+const lst=t=>li(t).length?`<ul class="ln">${li(t).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'<p>עוד לא הוזן מידע.</p>';
+const cap=s=>`<h3 class="tc"><span class="dot" style="${kit(s)}"></span>${esc(M[s].name)}</h3>`;
+const ed=(k,s='')=>`<button class="lnk" data-a="edit" data-k="${k}" data-s="${s}">עריכה</button>`;
+const lg=s=>{const t=M[s],b=t.table||{},n=String(t.league||'').split(/ אחרי|[.,\n]/)[0].trim();return b.pos!=null&&b.pos!==''?`<br><b>${esc((n?n+': ':'')+'מקום '+b.pos+(b.pts!=null&&b.pts!==''?', '+b.pts+' נק׳':''))}</b>`:''};
+function team(s){const t=M[s],b=t.table||{};const blocks=String(t.info).split(/^#\s*/m).filter(x=>x.trim()).map(x=>{const[h,...r]=x.split('\n');return`<h4>${esc(h)}</h4>${lst(r.join('\n'))}`}).join('');
+ const g=li(t.games).map(x=>x.split('|').map(y=>y.trim()));
+ return`<section>${cap(s)}${ed('team',s)}${b.pts!=null&&b.pts!==''?`<div class="st"><div><b>${esc(b.pos)}</b>מקום</div><div><b>${esc(b.pts)}</b>נקודות</div><div><b>${esc(b.w)}-${esc(b.d)}-${esc(b.l)}</b>נצ׳-תיקו-הפ׳</div><div><b dir="ltr">${esc(b.gf)}:${esc(b.ga)}</b>זכות וחובה</div></div>`:''}
+ ${t.league?`<p>${esc(t.league)}</p>`:''}${t.form?`<h4>כושר, מהישן לחדש</h4><p class="form">${[...t.form].filter(c=>'נתה'.includes(c)).map(c=>`<span class="rz ${c}">${c}</span>`).join('')}</p>`:''}${blocks}
+ ${g.length?`<h4>${esc(t.gamesTitle||'משחקים')}</h4>${g.map(([r,sc,o])=>`<div class="res"><span class="rz ${'נתה'.includes(r)?r:''}">${esc(r)}</span><b dir="ltr">${esc(sc)}</b><span>${esc(o)}</span></div>`).join('')}`:''}</section>`}
+function coach(s){const c=M[s].coach,id='coach-'+s;return`<section>${cap(s)}<p style="font-size:23px;font-weight:700;line-height:1.2">${esc(c.name||'לא הוזן')} ${live(id)}</p><p>${[c.age&&'בן '+esc(c.age),esc(c.since)].filter(Boolean).join(', ')}</p>
+ <button class="lnk" data-a="act" data-t="y" data-p="${id}">צהוב</button><button class="lnk" data-a="act" data-t="r" data-p="${id}">אדום</button>${ed('coach',s)}
+ ${c.record?`<h4>מאזן בקבוצה</h4>${lst(c.record)}`:''}${c.clubs?`<h4>תחנות קודמות</h4>${lst(c.clubs)}`:''}${c.notes?`<h4>לשידור</h4>${lst(c.notes)}`:''}</section>`}
+const ico=e=>e.type==='y'?'<span class="cy"></span>':e.type==='r'?'<span class="cr"></span>':['goal','pen','og','pin'].includes(e.type)?'<span class="ball"></span>':e.type==='sub'?'<b style="color:light-dark(#1d7a41,#7fe0a2)">⇄</b>':'•';
+const say=e=>e.type==='sub'?`${esc(nm(e,'p2'))} נכנס במקום ${esc(nm(e))}`:e.type==='note'?esc(e.text):`${esc(nm(e))}, ${TY[e.type]}${e.p2?`, בישול: ${esc(nm(e,'p2'))}`:''}`;
+function render(){
+ const ms=under('matches/').sort((a,b)=>a.kick<b.kick?1:-1);
+ $('pickm').hidden=!ms.length;$('pickm').innerHTML=ms.map(m=>`<option value="${esc(m.id)}" ${m.id===mid?'selected':''}>${esc((m.home?.short||m.home?.name)+' - '+(m.away?.short||m.away?.name))}</option>`).join('');
+ model();
+ if(!M){$('top').innerHTML='';$('play').innerHTML=`<p style="grid-column:1/-1;padding:60px 0;text-align:center;font-size:20px">${ready||db===false?'אין עדיין משחקים. לחצו על "משחק חדש", או בקשו מקלוד לטעון משחק.':'טוען את המשחק…'}</p>`;$('info').innerHTML='';$('card').hidden=true;return}
+ const c=M.clock.ph,k=new Date(M.kick),ks=isNaN(k)?'':k.toLocaleDateString('he-IL',{weekday:'long',day:'numeric',month:'numeric'})+', '+k.toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'});
+ const pk=['pk','ft'].includes(c)&&E.some(e=>/^p(in|out)$/.test(e.type));
+ $('top').innerHTML=`<div class="tm">${esc(M.home.name)}<small>${esc([M.comp,M.stage].filter(Boolean).join(', '))}${lg('home')}</small></div>
+ <div class="mid"><div class="score" aria-label="תוצאה"><span>${V.sc.home}</span> : <span>${V.sc.away}</span>${pk?`<small>פנדלים ${V.pk.home} : ${V.pk.away}</small>`:''}</div></div>
+ <div class="tm away">${esc(M.away.name)}<small>${esc([ks,M.venue].filter(Boolean).join(', '))}${lg('away')}</small></div>
+ <div class="ctl" style="grid-column:1/-1"><button class="clock" id="clk" data-a="edit" data-k="clock" title="כיוון השעון"></button>${NX[c].map(([p,t],i)=>`<button class="btn ${i?'':'main'}" data-a="phase" data-v="${p}">${t}</button>`).join('')}
+ ${c!=='pre'?'<button class="btn" data-a="back">חזרה שלב אחורה</button>':''}<button class="btn" data-a="note">הערה</button><button class="btn" data-a="swap">החלפת צדדים</button></div>`;
+ const op=$('play').querySelectorAll('.bench'),sc=[...op].map(b=>b.scrollTop);
+ $('play').innerHTML=`${bench('home')}<div id="pitch">${lines()}${['home','away'].map(s=>{const sp=place(s);return V[s].xi.map((id,i)=>tok(s,id,i,sp[i])).join('')}).join('')}</div><div id="tl" aria-label="ציר הזמן של המשחק"><div id="tli"></div></div>${bench('away')}`;timeline();
+ $('play').querySelectorAll('.bench').forEach((b,i)=>b.scrollTop=sc[i]||0);
+ $('info').innerHTML=`<section class="band" id="events"><div class="in"><h2>מהלך המשחק</h2>${E.length?[...E].reverse().map(e=>`<div class="ev"><b class="num">${mt(e)}</b>${ico(e)}<span class="tc">${e.side?`<span class="dot" style="${kit(e.side)}"></span>`:''}<span>${say(e)}</span></span><button class="lnk" data-a="edit" data-k="event" data-s="${esc(e.id)}">עריכה</button></div>`).join(''):'<p>שערים, כרטיסים, חילופים והערות יופיעו כאן לפי הדקה.</p>'}</div></section>
+ <section class="band alt" id="coaches"><div class="in"><h2>המאמנים</h2><div class="two">${coach('home')}${coach('away')}</div></div></section>
+ <section class="band" id="refs"><div class="in"><h2>שופטי המשחק ${ed('refs')}</h2><div class="two">${li(M.refs).map(x=>{const[r,n,i]=x.split('|').map(y=>y.trim());return`<div><p style="color:var(--mut)">${esc(r)}</p><p style="font-size:20px;font-weight:700;line-height:1.2">${esc(n)}</p>${i?`<p>${esc(i)}</p>`:''}</div>`}).join('')||'<p>עוד לא הוזנו שופטים.</p>'}</div></div></section>
+ <section class="band alt" id="teams"><div class="in"><h2>הקבוצות</h2><div class="two">${team('home')}${team('away')}</div></div></section>
+ <section class="band" id="h2h"><div class="in"><h2>מפגשי עבר ומידע על המשחק ${ed('match')}</h2>${lst(M.h2h)}${M.src?`<p style="margin-top:16px;color:var(--mut);font-size:14px;max-width:75ch">${esc(M.src)}</p>`:''}</div></section>`;
+ card();tick()}
+// ---- timeline: home above the axis, away below; chips slide aside when crowded, dots stay on the exact minute
+let tlx=0;
+const T9=()=>['e1','e2','pk'].includes(M.clock.ph)||E.some(e=>e.m>90)?120:90;
+function timeline(){const el=$('tli');if(!el)return;const W=el.clientWidth-28,end=T9(),X=m=>14+Math.min(m,end)/end*W,ev=E.filter(e=>e.ph!=='pk');let h='';
+ const sh=(e,k='p')=>e[k]?.startsWith?.('coach-')?(M[e.side].coach.name||'מאמן').split(' ').at(-1):P[e[k]]?last(P[e[k]]):'?';
+ for(const up of[true,false]){const lanes=[[],[]];
+  for(const e of ev.filter(e=>(e.side!=='away')===up)){
+   const s=e.type==='sub'?`${sh(e,'p2')} במקום ${sh(e)}`:e.type==='note'?String(e.text).slice(0,18):sh(e)+(e.type==='og'?' (עצמי)':e.type==='pen'?' (פנדל)':'')+(e.p2?`, בישל ${sh(e,'p2')}`:'');
+   const w=Math.min(230,70+s.length*7.6),x=X(e.m),en=l=>l.length?l.at(-1).x+l.at(-1).w+4:0,l=en(lanes[0])<=en(lanes[1])||en(lanes[0])<=x-w/2?lanes[0]:lanes[1];
+   l.push({e,s,w,x:Math.max(en(l),x-w/2,4)})}
+  lanes.forEach((l,i)=>{let lim=W+24;for(const c of[...l].reverse()){c.x=Math.max(2,Math.min(c.x,lim-c.w));lim=c.x-4}
+   for(const c of l)h+=`<button class="te" data-a="edit" data-k="event" data-s="${esc(c.e.id)}" title="${mt(c.e)} ${say(c.e)}" style="right:${c.x}px;width:${c.w}px;top:${up?[31,3][i]:[80,108][i]}px;${c.e.side?kit(c.e.side):'background:#fff;color:#111'}"><b class="num">${mt(c.e)}</b>${c.e.type==='sub'?'⇄':ico(c.e)}<span>${esc(c.s)}</span></button>`})}
+ h+=`<div class="ax"><i></i>${Array.from({length:end/15-1},(_,i)=>(i+1)*15).map(m=>`<span class="num" style="right:${m/end*100}%">${m}</span>`).join('')}</div>${ev.map(e=>`<span class="pt" style="right:${X(e.m)}px"></span>`).join('')}`;
+ if(!ev.length)h+='<p class="tl0">האירועים יופיעו כאן לפי הדקה</p>';el.innerHTML=h;$('tl').scrollLeft=tlx;$('tl').onscroll=ev=>tlx=ev.target.scrollLeft}
+addEventListener('resize',()=>M&&timeline());
+
+// ---- quick menu: right click, long press or the keyboard's menu key
+let mn=null;
+function showMenu(id,x,y){const co=id.startsWith('coach-');if(!co&&!P[id])return;mn={id,x,y,co,side:co?id.slice(6):P[id].side};drawMenu()}
+function hideMenu(){mn=null;$('menu').hidden=true}
+function drawMenu(){const{id,side:s,co,step}=mn,on=V[s].xi.includes(id),t=T(id),p=P[id],b=(k,l,c='')=>`<button role="menuitem" class="${c}" data-a="m" data-v="${k}">${l}</button>`;
+ const list=a=>a.map(q=>`<button class="pl" role="menuitem" data-a="mpick" data-p="${esc(q.id)}"><span class="num">${esc(q.num)}</span><span>${esc(q.name)}</span></button>`).join('')||'<p>אין שחקנים זמינים.</p>';
+ const mates=V[s].xi.filter(q=>q&&q!==id&&P[q]&&!T(q).r).map(q=>P[q]).sort((a,b)=>gk(a)-gk(b));let h;
+ if(step)h=`<p>${{assist:`שער ל${esc(last(p))}. מי בישל?`,sub:on?`מי נכנס במקום ${esc(last(p))}?`:`במקום מי נכנס ${esc(last(p))}?`,lineup:on?`מי יפתח במקום ${esc(last(p))}?`:`במקום מי פותח ${esc(last(p))}?`}[step]}</p>${step==='assist'?'<button class="pl" data-a="mclose">ללא בישול</button>':''}${list(step==='assist'||!on?mates:benchOf(s))}`;
+ else if(p?.out&&!on)h=`<p>${esc(p.num+' '+p.name)}</p><p style="font-weight:400">לא בסגל (${esc(p.out)}), אי אפשר להכניס למשחק.</p>`;
+ else{const ph=M.clock.ph,off=V[s].out[id],play=on&&!t.r;
+  h=`<p>${esc(co?(M[s].coach.name||'')+' (מאמן)':p.num+' '+p.name)}</p><div class="acts">`;
+  if(ph==='pre')h+=(co||p.out?'':b('lineup',on?'החלפה בהרכב':'להכניס להרכב','big'))+b('start','שריקת פתיחה','ag big');
+  else h+=(ph==='pk'&&play?b('pin','פנדל בפנים','ag')+b('pout','החמצה'):'')+(play?b('goal','שער','ag')+b('assist','בישול'):'')+(t.r?'':b('y',t.y?'צהוב שני':'צהוב','ay')+b('r','אדום','ar'))+(co||off||t.r||p.out?'':b('sub','חילוף','big'))+(play?b('pen','שער בפנדל')+b('og','שער עצמי'):'');
+  h+='</div>'+(ph==='pre'?'<p style="font-weight:400;font-size:14px;padding:8px 6px 0">שערים, כרטיסים וחילופים נפתחים אחרי שריקת הפתיחה.</p>':'')}
+ const e=$('menu');e.innerHTML=h;e.hidden=false;e.scrollTop=0;const w=e.offsetWidth,H=e.offsetHeight;
+ e.style.left=Math.max(8,Math.min(mn.x-w/2,innerWidth-w-8))+'px';e.style.top=Math.max(8,Math.min(mn.y+10,innerHeight-H-8))+'px'}
+const who=e=>e.target.closest?.('#pitch [data-p],.bench [data-p],#coaches [data-p]');
+document.addEventListener('contextmenu',e=>{const b=who(e);if(!b){if(e.target.closest?.('#pitch,#menu'))e.preventDefault();return}e.preventDefault();if(pressed)return;const q=b.getBoundingClientRect();showMenu(b.dataset.p,e.clientX||q.x+q.width/2,e.clientY||q.y+q.height/2)});
+// ---- drag on the pitch: drop on grass moves, drop on a teammate swaps the two
+let dg=null;
+const tokOf=id=>[...document.querySelectorAll('#pitch .tok[data-p]')].find(e=>e.dataset.p===id);
+document.addEventListener('pointerdown',e=>{const b=e.target.closest?.('#pitch .tok[data-p]');dg=b&&e.button===0&&e.isPrimary?{id:b.dataset.p,x:e.clientX,y:e.clientY,on:false}:null});
+document.addEventListener('pointermove',e=>{if(!dg)return;if(!dg.on){if(Math.hypot(e.clientX-dg.x,e.clientY-dg.y)<8||mn)return;const k=tokOf(dg.id)?.getBoundingClientRect();if(!k)return;dg.ox=dg.x-k.x-k.width/2;dg.oy=dg.y-k.y-k.height/2;dg.on=true;clearTimeout(lp)}
+ const el=tokOf(dg.id),q=$('pitch').getBoundingClientRect(),s=P[dg.id]?.side;if(!el||!s)return;e.preventDefault();
+ const x=Math.max(.02,Math.min(.98,(e.clientX-dg.ox-q.x)/q.width)),y=Math.max(.02,Math.min(.98,(e.clientY-dg.oy-q.y)/q.height));dg.p=[x,y];el.classList.add('drag');el.style.left=x*100+'%';el.style.top=y*100+'%';
+ dg.to=null;for(const o of document.querySelectorAll('#pitch .tok[data-p]')){let hit=false;if(o!==el&&P[o.dataset.p]?.side===s){const k=o.querySelector('.shirt').getBoundingClientRect();hit=Math.hypot(e.clientX-k.x-k.width/2,e.clientY-k.y-k.height/2)<24}if(hit)dg.to=o.dataset.p;o.classList.toggle('drop',hit)}});
+document.addEventListener('pointerup',()=>{const d=dg;dg=null;if(!d?.on)return;pressed=true;setTimeout(()=>pressed=false,60);if(!d.p||!P[d.id])return render();
+ const s=P[d.id].side,t=M[s],i=V[s].xi.indexOf(d.id),old=JSON.parse(JSON.stringify([t.xi,t.xy??null,t.xyf??null]));if(i<0)return render();let say;
+ if(d.to){const j=V[s].xi.indexOf(d.to);[t.xi[i],t.xi[j]]=[t.xi[j],t.xi[i]];say=`${last(P[d.id])} ו${last(P[d.to])} החליפו עמדות`}
+ else{t.xy={...moved(s),[i]:yx(s,...d.p)};t.xyf=t.formation;say=`${last(P[d.id])} הוזז`}
+ putM();toast(say,()=>{[M[s].xi,M[s].xy,M[s].xyf]=old;putM()})});
+document.addEventListener('pointercancel',()=>{if(dg?.on)render();dg=null});
+document.addEventListener('change',e=>{const s=e.target.dataset?.f;if(!s)return;M[s].formation=e.target.value;M[s].xy=null;putM()});
+
+let lp,pressed=false,px=0,py=0;
+document.addEventListener('pointerdown',e=>{if(!e.target.closest?.('#menu'))hideMenu();pressed=false;clearTimeout(lp);const b=who(e);if(e.pointerType==='mouse'||!b)return;px=e.clientX;py=e.clientY;lp=setTimeout(()=>{pressed=true;showMenu(b.dataset.p,px,py)},450)});
+for(const n of['pointerup','pointercancel'])document.addEventListener(n,()=>clearTimeout(lp));
+document.addEventListener('pointermove',e=>{if(Math.hypot(e.clientX-px,e.clientY-py)>10)clearTimeout(lp)});
+document.addEventListener('click',e=>{if(pressed){pressed=false;if(!e.target.closest('#menu')){e.stopPropagation();e.preventDefault()}}},true);
+function tick(){const el=$('clk');if(!el||!M)return;const r=RUN[M.clock.ph];const ax=$('tli')?.querySelector('.ax i');if(ax)ax.style.width=Math.min(100,now().m/T9()*100)+'%';if(!r){el.textContent=PN[M.clock.ph];return}
+ const s=Math.floor(secs()),n=now();el.textContent=`${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}${n.x?` (${n.m}+${n.x})`:''}, ${PN[M.clock.ph]}`}
+setInterval(tick,500);
+function card(){const p=P?.[sel],c=$('card');if(!p){c.hidden=true;return}
+ const s=p.side,t=T(p.id),on=V[s].xi.includes(p.id),gone=V[s].out[p.id],pre=M.clock.ph==='pre';
+ c.hidden=false;c.className=(s==='home')!==!!M.swap?'home':'away';
+ const n=(v,l,x)=>`<div><b class="num">${esc(v||0)}${x?` <em>+${x} היום</em>`:''}</b>${l}</div>`;
+ const list=a=>a.map(q=>`<button class="pl" data-a="picked" data-p="${esc(q.id)}"><span class="num">${esc(q.num)}</span><span>${esc(q.name)}, ${esc(q.pos)}${q.flag?` (${esc(q.flag)})`:''}</span></button>`).join('')||'<p>אין שחקנים זמינים.</p>';
+ const mates=V[s].xi.filter(x=>x&&x!==p.id&&P[x]&&!T(x).r).map(x=>P[x]);
+ let act='';
+ if(pick){const tt={sub:on?'מי נכנס במקומו?':'במקום מי הוא נכנס?',lineup:on?'מי יפתח במקומו?':'במקום מי הוא פותח?',move:'עם מי להחליף עמדה?',assist:'מי בישל?'}[pick.k];
+  act=`<h3>${tt}</h3>${pick.k==='assist'?'<button class="pl" data-a="nopick">ללא בישול</button>':''}${list(pick.k==='move'||pick.k==='assist'||!on?mates:benchOf(s))}<button class="lnk" data-a="nopick">ביטול</button>`}
+ else{const b=(k,l,cl='')=>`<button class="${cl}" data-a="act" data-t="${k}" data-p="${esc(p.id)}">${l}</button>`,q=(k,l)=>`<button data-a="pick" data-k="${k}">${l}</button>`;
+  act=`<div class="acts">${M.clock.ph==='pk'&&on?b('pin','פנדל בפנים','ag')+b('pout','החמצה'):''}${pre?(p.out?'':q('lineup',on?'החלפה בהרכב':'להכניס להרכב')):(on&&!t.r?b('goal','שער','ag'):'')+(t.r||p.out&&!on?'':b('y',t.y?'צהוב שני':'צהוב','ay')+b('r','אדום','ar'))+(gone||t.r||p.out?'':q('sub','חילוף'))+(on&&!t.r?b('pen','שער בפנדל')+b('og','שער עצמי'):'')}${on&&!t.r?q('move','שינוי עמדה'):''}</div>`}
+ c.innerHTML=`<div class="hd"><span class="shirt num" style="${kit(s)}">${esc(p.num)}</span><h2>${esc(p.name)}<small>${[p.pos,p.age&&'בן '+p.age,p.nat].filter(Boolean).map(esc).join(', ')}</small></h2><button class="x" data-a="close" aria-label="סגירה">×</button></div>
+ ${p.flag||p.out?`<p style="font-weight:700;color:light-dark(#b3141f,#ff9aa0);margin-top:6px">${esc([p.out,p.flag].filter((x,i,a)=>x&&a.indexOf(x)===i).join(', '))}</p>`:''}${gone?`<p>יצא בדקה ${mt(gone)}</p>`:''}${V[s].in[p.id]?`<p>נכנס בדקה ${mt(V[s].in[p.id])}</p>`:''}${act}
+ ${p.noplay?`<h3>${esc(p.noplay)}</h3>${t.g+t.y+t.r?`<p>היום: ${t.g} שערים, ${t.y} צהובים, ${t.r} אדומים</p>`:''}`:`<div class="st">${n(p.apps,'הופעות')}${gk(p)?n(p.conceded,'ספג')+n(p.clean,'שער נקי'):''}${gk(p)&&!+p.goals&&!t.g?'':n(p.goals,'שערים',t.g)}${gk(p)&&!+p.assists&&!t.a?'':n(p.assists,'בישולים',t.a)}${n(p.yellow,'צהובים',t.y)}${n((+p.red||0)+(+p.yr||0),'אדומים',t.r)}</div>${+p.yr?'<p>מתוכם הרחקה אחת בצהוב שני</p>'.replace('אחת',+p.yr>1?+p.yr:'אחת'):''}`}
+ <h3>בקבוצה הנוכחית</h3><p>${esc(p.since||'לא ידוע')}</p><h3>קבוצות עבר</h3>${li(p.clubs).length?lst(p.clubs):'<p>לא ידוע</p>'}${li(p.notes).length?`<h3>לשידור</h3>${lst(p.notes)}`:''}
+ <button class="lnk" data-a="edit" data-k="player" data-s="${esc(p.id)}">עריכת השחקן</button>${on||gone?'':`<button class="lnk" data-a="squad">${p.out?'להחזיר לסגל':'לא בסגל'}</button>`}`}
+
+// ---- actions
+let tt;
+function toast(t,undo){$('toast').innerHTML=`<span>${esc(t)}</span>${undo?'<button>ביטול</button>':''}`;$('toast').hidden=false;const b=$('toast').querySelector('button');if(b)b.onclick=()=>{undo();$('toast').hidden=true};clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,7000)}
+const putP=(id,o)=>{const f=`matches/${mid}/players/${id}`;save(f,{...at(f),...o})};
+const putM=()=>save('matches/'+mid,M);
+function log(o){const id=uid(),path=`matches/${mid}/events/${id}`,e={...now(),at:Date.now(),...o};save(path,e);const d=document.createElement('i');d.innerHTML=say(e);toast(`${mt(e)} ${d.textContent}`,()=>save(path,null));return id}
+const A={
+ open(d){sel=sel===d.p&&!pick?null:d.p;pick=null;render()},close(){sel=pick=null;render()},
+ act(d){const co=d.p.startsWith('coach-'),side=co?d.p.slice(6):P[d.p].side;const id=log({type:d.t,p:d.p,side});if(d.t==='goal'){pick={k:'assist',e:id};card()}},
+ pick(d){pick={k:d.k};card()},nopick(){pick=null;card()},
+ picked(d){const p=P[sel],s=p.side,on=V[s].xi.includes(sel),k=pick.k,e=pick.e;pick=null;
+  if(k==='assist'){const f=`matches/${mid}/events/${e}`;if(at(f))save(f,{...at(f),p2:d.p})}
+  else if(k==='sub'){const[o,i]=on?[sel,d.p]:[d.p,sel];sel=null;log({type:'sub',side:s,p:o,p2:i})}
+  else if(k==='lineup'){const[o,i]=on?[sel,d.p]:[d.p,sel];M[s].xi[M[s].xi.indexOf(o)]=i;sel=null;putM()}
+  else{const a=V[s].xi.indexOf(sel),b=V[s].xi.indexOf(d.p),x=M[s].xi;[x[a],x[b]]=[x[b],x[a]];sel=null;putM()}},
+ mclose(){hideMenu()},unmove(d){M[d.s].xy=null;putM()},
+ m(d){const{id,side}=mn,k=d.v;
+  if(k==='sub'||k==='lineup'){mn.step=k;return drawMenu()}
+  if(k==='start'){hideMenu();return A.phase({v:'h1'})}
+  if(k==='assist'){hideMenu();const g=E.filter(e=>e.type==='goal'&&e.side===side&&!e.p2&&e.p!==id).at(-1);if(!g)return toast('אין שער של הקבוצה שמחכה למבשל. רשמו קודם את השער');
+   const f=`matches/${mid}/events/${g.id}`,o=at(f);save(f,{...o,p2:id});return toast(`${mt(g)} בישול: ${P[id].name}, לשער של ${nm(g)}`,()=>save(f,o))}
+  const e=log({type:k,p:id,side});if(k==='goal'){mn.step='assist';mn.e=e;mn.t=Date.now();drawMenu()}else hideMenu()},
+ mpick(d){if(Date.now()-mn.t<350)return;const{id,side:s,step,e}=mn,on=V[s].xi.includes(id),[o,i]=on?[id,d.p]:[d.p,id];hideMenu();
+  if(step==='assist'){const f=`matches/${mid}/events/${e}`;if(at(f))save(f,{...at(f),p2:d.p})}
+  else if(step==='sub')log({type:'sub',side:s,p:o,p2:i});
+  else{M[s].xi[M[s].xi.indexOf(o)]=i;putM()}},
+ slot(d){openForm('slot',d.s+':'+d.i)},
+ phase(d){const o=M.clock;M.clock={ph:d.v,start:Date.now(),prev:{...o,prev:o.prev},last:o.ph==='e2'||o.ph==='pk'?120:90};putM()},
+ back(){M.clock=M.clock.prev||{ph:PH[Math.max(0,PH.indexOf(M.clock.ph)-1)],start:Date.now()};putM()},
+ swap(){M.swap=!M.swap;putM()},note(){openForm('note','')},newMatch(){openForm('new','')},addP(d){openForm('player','new:'+d.s)},
+ squad(){putP(sel,{out:P[sel].out?'':'לא בסגל'})},
+ edit(d){openForm(d.k,d.s)},closeDlg(){$('dlg').close();cur=null},
+ remove(){const{k,s}=cur;if(!$('drm').dataset.sure){$('drm').dataset.sure=1;$('drm').textContent='בטוח? לחיצה נוספת מוחקת';return}
+  A.closeDlg();if(k==='event')save(`matches/${mid}/events/${s}`,null);
+  if(k==='player'){for(const x of['home','away'])if(M[x].xi.includes(s)){M[x].xi=M[x].xi.map(i=>i===s?null:i);putM()}sel=null;putP(s,{gone:true})}
+  if(k==='match'){for(const c of['squads','players','events'])for(const x of under(`matches/${mid}/${c}/`))pend[`matches/${mid}/${c}/${x.id}`]=null;const id=mid;pend['matches/'+id]=null;LS.set('pend',pend);mid=null;choose();render();flush()}}
+};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)A[b.dataset.a](b.dataset);if(!e.target.closest('.find'))$('hits').innerHTML=''});
+document.addEventListener('toggle',e=>{if(e.target.matches?.('.bench details'))LS.set('outs',e.target.open?1:0)},true);
+
+// ---- forms: [key,label,kind]
+let cur=null;
+const F={
+ player:['עריכת שחקן',[['num','מספר'],['name','שם מלא'],['short','שם על המגרש'],['pos','תפקיד'],['age','גיל'],['nat','לאום'],['apps','הופעות'],['goals','שערים'],['assists','בישולים'],['yellow','צהובים'],['yr','צהוב שני'],['red','אדומים'],['conceded','ספג (שוער)'],['clean','שער נקי (שוער)'],['flag','סימון על המגרש'],['out','סיבה שאינו בסגל'],['since','כמה זמן בקבוצה הנוכחית','w'],['clubs','קבוצות עבר, שורה לכל קבוצה','t'],['notes','הערות לשידור, שורה לכל הערה','t']]],
+ coach:['עריכת מאמן',[['name','שם'],['age','גיל'],['since','מתי מונה','w'],['record','מאזן','t'],['clubs','תחנות קודמות','t'],['notes','הערות לשידור','t']]],
+ team:['עריכת קבוצה',[['name','שם'],['short','שם קצר'],['formation','מערך, למשל 4-2-3-1'],['color','צבע חולצה','color'],['pos','מקום'],['pts','נקודות'],['w','ניצחונות'],['d','תיקו'],['l','הפסדים'],['gf','שערי זכות'],['ga','שערי חובה'],['form','כושר, אותיות נ ת ה'],['league','שורת ליגה','w'],['info','מידע: # לפני כותרת, ואז שורה לכל עובדה','t'],['gamesTitle','כותרת רשימת המשחקים','w'],['games','משחקים: תוצאה כאות | תוצאה | יריבה','t']]],
+ refs:['שופטי המשחק',[['refs','שורה לכל שופט: תפקיד | שם | מידע','t']]],
+ match:['פרטי המשחק',[['comp','מפעל'],['stage','שלב או מחזור'],['kick','מועד','datetime-local'],['venue','אצטדיון'],['h2h','מפגשי עבר ומידע, שורה לכל פריט','t']]],
+ event:['עריכת אירוע',[['min','דקה, למשל 67 או 45+2'],['text','טקסט (להערה)','w']]],
+ clock:['כיוון השעון',[['time','דקות:שניות, למשל 63:20']]],
+ note:['הערה מהמשחק',[['text','הערה','w']]],
+ slot:['בחירת שחקן לעמדה',[['p','שחקן','sel']]],
+ new:['משחק חדש',[['home','קבוצה מארחת'],['away','קבוצה אורחת'],['kick','מועד','datetime-local'],['comp','מפעל']]]
+};
+function openForm(k,s,vals){
+ let v={};
+ if(k==='player')v=s.startsWith('new:')?{}:P[s]||{};if(k==='coach')v=M[s].coach;if(k==='team')v={...M[s],...M[s].table};if(k==='refs'||k==='match')v=M;
+ if(k==='event'){const e=E.find(e=>e.id===s);if(!e)return;v={min:e.m+(e.x?'+'+e.x:''),text:e.text}}
+ if(k==='clock'){if(!RUN[M.clock.ph])return toast('השעון יתחיל לרוץ עם שריקת הפתיחה');const x=Math.floor(secs());v={time:Math.floor(x/60)+':'+String(x%60).padStart(2,'0')}}
+ v={...v,...vals};cur={k,s};const[t,f]=F[k];$('dt').textContent=k==='player'&&s.startsWith('new:')?'שחקן חדש':t;
+ $('ff').innerHTML=f.map(([n,l,ty])=>{const x=esc(v[n]);return`<label class="${ty==='t'||ty==='w'||ty==='sel'?'w':''}">${l}${ty==='t'?`<textarea id="f-${n}">${x}</textarea>`:ty==='sel'?`<select id="f-${n}">${benchOf(s.split(':')[0]).map(p=>`<option value="${esc(p.id)}">${esc(p.num+' '+p.name)}</option>`).join('')}</select>`:`<input id="f-${n}" type="${ty&&ty!=='w'?ty:'text'}" value="${x}" autocomplete="off">`}</label>`}).join('');
+ const canRm=k==='event'||k==='match'||(k==='player'&&!s.startsWith('new:'));$('drm').hidden=!canRm;$('drm').textContent=k==='match'?'מחיקת המשחק':'מחיקה';delete $('drm').dataset.sure;
+ if(!$('dlg').open)$('dlg').showModal()}
+const vals=()=>Object.fromEntries(F[cur.k][1].map(([n])=>[n,$('f-'+n)?.value.trim()??'']));
+$('frm').addEventListener('submit',ev=>{ev.preventDefault();const{k,s}=cur,v=vals();
+ if(k==='player'){if(!v.name)return toast('צריך שם שחקן');const nw=s.startsWith('new:'),id=nw?uid():s,o=nw?{side:s.slice(4),...v}:Object.fromEntries(Object.entries(v).filter(([n,x])=>x!==String(P[s][n]??'')));if(+v.apps)o.noplay='';putP(id,o)}
+ if(k==='coach'){M[s].coach=v;putM()}
+ if(k==='team'){const{pos,pts,w,d,l,gf,ga,...r}=v;if(r.formation.split('-').reduce((a,b)=>a+ +b,0)!==10)return toast('המערך צריך להסתכם ב-10 שחקני שדה');M[s]={...M[s],...r,table:{pos,pts,w,d,l,gf,ga}};putM()}
+ if(k==='refs'||k==='match'){Object.assign(M,v);putM()}
+ if(k==='event'){const q=v.min.match(/^(\d+)(?:\+(\d+))?$/);if(!q)return toast('הדקה צריכה להיות מספר, למשל 67 או 45+2');const f=`matches/${mid}/events/${s}`,e=at(f),m=+q[1];save(f,{...e,m,x:+q[2]||0,text:v.text,ph:/^p(in|out)$/.test(e.type)?'pk':m<=45?'h1':m<=90?'h2':m<=105?'e1':'e2'})}
+ if(k==='clock'){const q=v.time.match(/^(\d+)(?::(\d{1,2}))?$/);if(!q)return toast('כתבו דקות:שניות, למשל 63:20');M.clock.start=Date.now()-((+q[1]-RUN[M.clock.ph][0])*60+(+q[2]||0))*1000;putM()}
+ if(k==='note'&&v.text)log({type:'note',text:v.text,p:null,side:null});
+ if(k==='slot'&&v.p){const[x,i]=s.split(':');M[x].xi[i]=v.p;putM()}
+ if(k==='new'){if(!v.home||!v.away)return toast('צריך שתי קבוצות');const id=uid();save('matches/'+id,{home:{name:v.home},away:{name:v.away},kick:v.kick,comp:v.comp,clock:{ph:'pre'},refs:'',h2h:''});go(id)}
+ A.closeDlg()});
+$('dlg').addEventListener('cancel',()=>cur=null);
+$('pickm').addEventListener('change',e=>go(e.target.value));
+function hits(){const q=$('q').value.trim();$('hits').innerHTML=!q||!P?'':Object.values(P).filter(p=>/^\d+$/.test(q)?String(p.num)===q:p.name.includes(q)).sort((a,b)=>!!a.out-!!b.out).slice(0,8).map(p=>`<button data-a="open" data-p="${esc(p.id)}"><span class="dot" style="${kit(p.side)}"></span><b class="num">${esc(p.num)}</b><span>${esc(p.name)}, ${esc(M[p.side].short||M[p.side].name)}</span></button>`).join('')}
+$('q').addEventListener('input',hits);
+$('q').addEventListener('keydown',e=>{if(e.key==='Enter')$('hits').querySelector('button')?.click();if(e.key==='Enter'||e.key==='Escape'){$('q').value='';hits();$('q').blur()}});
+document.addEventListener('keydown',e=>{if(e.target.matches('input,textarea,select')||$('dlg').open||e.ctrlKey||e.metaKey||e.altKey)return;if(/^\d$/.test(e.key))$('q').focus();if(e.key==='Escape'){if(mn)hideMenu();else A.close()}});
+wide.addEventListener('change',render);addEventListener('online',flush);
+
+// ---- start
+render();
+const hot=window.claude?.hot;hot?.snapshot(()=>({sel,form:cur&&{...cur,v:vals()}}));
+hot?.ready?.(d=>{if(d?.sel&&P?.[d.sel]){sel=d.sel;render()}if(d?.form&&M)openForm(d.form.k,d.form.s,d.form.v)});
+(async()=>{const slow=setTimeout(lost,10000);db=await window.claude?.use?.('db')||false;
+ if(!db){clearTimeout(slow);lost();render();return}
+ net('');db.collection('matches').onSnapshot(s=>{clearTimeout(slow);if($('net').className)net('');take('matches/',s)},lost);if(mid)go(mid);flush()})();
+}
+</script></body></html>
