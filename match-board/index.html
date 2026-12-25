@@ -121,7 +121,7 @@ dialog h2{font-size:22px;margin-bottom:10px}.fs{display:grid;grid-template-colum
  <div class="play" id="play"></div>
  <p class="key">מתחת לכל שם: ש = שערים, ב = בישולים, רקע צהוב = כרטיסים צהובים העונה. בשוערים: כמה ספגו וכמה משחקים עם שער נקי. לחיצה ימנית על שחקן (בטלפון: לחיצה ארוכה) פותחת תפריט מהיר לשער, בישול, כרטיסים וחילוף. לחיצה רגילה פותחת את הכרטיס שלו. להזזת שחקן גוררים אותו; גרירה על חבר לקבוצה מחליפה ביניהם.</p>
 </div>
-<nav aria-label="חלקי הדף"><a href="#events">מהלך המשחק</a><a href="#coaches">מאמנים</a><a href="#refs">שופטים</a><a href="#teams">הקבוצות</a><a href="#h2h">מפגשי עבר</a></nav>
+<nav aria-label="חלקי הדף"><a href="#events">מהלך המשחק</a><a href="#coaches">מאמנים</a><a href="#refs">שופטים</a><a href="#teams">הקבוצות</a><a href="#h2h">מפגשי עבר</a><a href="#links">נספחים</a></nav>
 <main id="info"></main>
 <aside id="card" hidden aria-label="כרטיס שחקן"></aside>
 <div id="menu" hidden role="menu"></div>
@@ -219,7 +219,8 @@ function bench(s){const off=Object.keys(V[s].out).filter(id=>P[id]),outs=Object.
  ${outs.length?`<details ${LS.get('outs',1)?'open':''}><summary>לא בסגל (${outs.length})</summary><ul>${outs.map(p=>row(p,p.out)).join('')}</ul></details>`:''}
  <button class="lnk" data-a="addP" data-s="${s}">הוספת שחקן</button></section>`}
 const li=t=>String(t||'').split('\n').map(x=>x.trim()).filter(Boolean);
-const lst=t=>li(t).length?`<ul class="ln">${li(t).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'<p>עוד לא הוזן מידע.</p>';
+const lk=x=>{const m=/^(.*?)[\s|]*(https:\/\/\S+)$/.exec(x);return m?`<a href="${esc(m[2])}" target="_blank" rel="noopener" style="color:inherit;font-weight:700;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere">${esc(m[1]||m[2])}</a>`:esc(x)};
+const lst=t=>li(t).length?`<ul class="ln">${li(t).map(x=>`<li>${lk(x)}</li>`).join('')}</ul>`:'<p>עוד לא הוזן מידע.</p>';
 const cap=s=>`<h3 class="tc"><span class="dot" style="${kit(s)}"></span>${esc(M[s].name)}</h3>`;
 const ed=(k,s='')=>`<button class="lnk" data-a="edit" data-k="${k}" data-s="${s}">עריכה</button>`;
 const lg=s=>{const t=M[s],b=t.table||{},n=String(t.league||'').split(/ אחרי|[.,\n]/)[0].trim();return b.pos!=null&&b.pos!==''?`<br><b>${esc((n?n+': ':'')+'מקום '+b.pos+(b.pts!=null&&b.pts!==''?', '+b.pts+' נק׳':''))}</b>`:''};
@@ -252,7 +253,8 @@ function render(){
  <section class="band alt" id="coaches"><div class="in"><h2>המאמנים</h2><div class="two">${coach('home')}${coach('away')}</div></div></section>
  <section class="band" id="refs"><div class="in"><h2>שופטי המשחק ${ed('refs')}</h2><div class="two">${li(M.refs).map(x=>{const[r,n,i]=x.split('|').map(y=>y.trim());return`<div><p style="color:var(--mut)">${esc(r)}</p><p style="font-size:20px;font-weight:700;line-height:1.2">${esc(n)}</p>${i?`<p>${esc(i)}</p>`:''}</div>`}).join('')||'<p>עוד לא הוזנו שופטים.</p>'}</div></div></section>
  <section class="band alt" id="teams"><div class="in"><h2>הקבוצות</h2><div class="two">${team('home')}${team('away')}</div></div></section>
- <section class="band" id="h2h"><div class="in"><h2>מפגשי עבר ומידע על המשחק ${ed('match')}</h2>${lst(M.h2h)}${M.src?`<p style="margin-top:16px;color:var(--mut);font-size:14px;max-width:75ch">${esc(M.src)}</p>`:''}</div></section>`;
+ <section class="band" id="h2h"><div class="in"><h2>מפגשי עבר ומידע על המשחק ${ed('match')}</h2>${lst(M.h2h)}${M.src?`<p style="margin-top:16px;color:var(--mut);font-size:14px;max-width:75ch">${esc(M.src)}</p>`:''}</div></section>
+ <section class="band" id="links"><div class="in"><h2>נספחים ${ed('links')}</h2>${lst(M.links)}</div></section>`;
  card();tick()}
 // ---- timeline: home above the axis, away below; chips slide aside when crowded, dots stay on the exact minute
 let tlx=0;
@@ -376,6 +378,7 @@ const F={
  coach:['עריכת מאמן',[['name','שם'],['age','גיל'],['since','מתי מונה','w'],['record','מאזן','t'],['clubs','תחנות קודמות','t'],['notes','הערות לשידור','t']]],
  team:['עריכת קבוצה',[['name','שם'],['short','שם קצר'],['formation','מערך, למשל 4-2-3-1'],['color','צבע חולצה','color'],['pos','מקום'],['pts','נקודות'],['w','ניצחונות'],['d','תיקו'],['l','הפסדים'],['gf','שערי זכות'],['ga','שערי חובה'],['form','כושר, אותיות נ ת ה'],['league','שורת ליגה','w'],['info','מידע: # לפני כותרת, ואז שורה לכל עובדה','t'],['gamesTitle','כותרת רשימת המשחקים','w'],['games','משחקים: תוצאה כאות | תוצאה | יריבה','t']]],
  refs:['שופטי המשחק',[['refs','שורה לכל שופט: תפקיד | שם | מידע','t']]],
+ links:['נספחים',[['links','שורה לכל קישור: שם ואחריו הכתובת','t']]],
  match:['פרטי המשחק',[['comp','מפעל'],['stage','שלב או מחזור'],['kick','מועד','datetime-local'],['venue','אצטדיון'],['h2h','מפגשי עבר ומידע, שורה לכל פריט','t']]],
  event:['עריכת אירוע',[['min','דקה, למשל 67 או 45+2'],['text','טקסט (להערה)','w']]],
  clock:['כיוון השעון',[['time','דקות:שניות, למשל 63:20']]],
@@ -385,7 +388,7 @@ const F={
 };
 function openForm(k,s,vals){
  let v={};
- if(k==='player')v=s.startsWith('new:')?{}:P[s]||{};if(k==='coach')v=M[s].coach;if(k==='team')v={...M[s],...M[s].table};if(k==='refs'||k==='match')v=M;
+ if(k==='player')v=s.startsWith('new:')?{}:P[s]||{};if(k==='coach')v=M[s].coach;if(k==='team')v={...M[s],...M[s].table};if(k==='refs'||k==='links'||k==='match')v=M;
  if(k==='event'){const e=E.find(e=>e.id===s);if(!e)return;v={min:e.m+(e.x?'+'+e.x:''),text:e.text}}
  if(k==='clock'){if(!RUN[M.clock.ph])return toast('השעון יתחיל לרוץ עם שריקת הפתיחה');const x=Math.floor(secs());v={time:Math.floor(x/60)+':'+String(x%60).padStart(2,'0')}}
  v={...v,...vals};cur={k,s};const[t,f]=F[k];$('dt').textContent=k==='player'&&s.startsWith('new:')?'שחקן חדש':t;
@@ -397,7 +400,7 @@ $('frm').addEventListener('submit',ev=>{ev.preventDefault();const{k,s}=cur,v=val
  if(k==='player'){if(!v.name)return toast('צריך שם שחקן');const nw=s.startsWith('new:'),id=nw?uid():s,o=nw?{side:s.slice(4),...v}:Object.fromEntries(Object.entries(v).filter(([n,x])=>x!==String(P[s][n]??'')));if(+v.apps)o.noplay='';putP(id,o)}
  if(k==='coach'){M[s].coach=v;putM()}
  if(k==='team'){const{pos,pts,w,d,l,gf,ga,...r}=v;if(r.formation.split('-').reduce((a,b)=>a+ +b,0)!==10)return toast('המערך צריך להסתכם ב-10 שחקני שדה');M[s]={...M[s],...r,table:{pos,pts,w,d,l,gf,ga}};putM()}
- if(k==='refs'||k==='match'){Object.assign(M,v);putM()}
+ if(k==='refs'||k==='links'||k==='match'){Object.assign(M,v);putM()}
  if(k==='event'){const q=v.min.match(/^(\d+)(?:\+(\d+))?$/);if(!q)return toast('הדקה צריכה להיות מספר, למשל 67 או 45+2');const f=`matches/${mid}/events/${s}`,e=at(f),m=+q[1];save(f,{...e,m,x:+q[2]||0,text:v.text,ph:/^p(in|out)$/.test(e.type)?'pk':m<=45?'h1':m<=90?'h2':m<=105?'e1':'e2'})}
  if(k==='clock'){const q=v.time.match(/^(\d+)(?::(\d{1,2}))?$/);if(!q)return toast('כתבו דקות:שניות, למשל 63:20');M.clock.start=Date.now()-((+q[1]-RUN[M.clock.ph][0])*60+(+q[2]||0))*1000;putM()}
  if(k==='note'&&v.text)log({type:'note',text:v.text,p:null,side:null});
