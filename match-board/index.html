@@ -187,7 +187,11 @@ function model(){
   if(e.type==='pin')V.pk[e.side]++;
   if(e.type==='y'&&++t.y===2)t.r=1;if(e.type==='r')t.r=1}
 }
-const last=p=>p.short||p.name.split(' ').at(-1);
+// name on the pitch: surname, plus the first name's initial when two squad players in the match share it (full first name if the initials match too)
+const sur=p=>{if(p.short)return p.short;const w=p.name.trim().split(/\s+/);return w.length>2&&/^(בן|אבו|אל|דה|ואן|ון)$/.test(w.at(-2))?w.slice(-2).join(' '):w.at(-1)};
+const ini=p=>(p.name.trim().match(/^.['׳]?/)||[''])[0];
+const last=p=>{const s=sur(p),f=p.name.trim().split(/\s+/)[0];if(f===s||s.startsWith(f+' ')||/^.['׳]?[.] /.test(s))return s;
+ const same=Object.values(P).filter(x=>x.id!==p.id&&x.name&&(!x.out||p.out)&&sur(x)===s);return!same.length?s:same.some(x=>ini(x)===ini(p))?f+' '+s:ini(p)+'. '+s};
 const T=id=>V.t[id]||{g:0,a:0,y:0,r:0,og:0};
 const nm=(e,k='p')=>e[k]==='coach-'+e.side?(M[e.side].coach.name||'')+' (מאמן)':P[e[k]]?.name||'שחקן שנמחק';
 function ink(h){const n=parseInt((h||'#000000').slice(1),16);return(n>>16)*.3+(n>>8&255)*.59+(n&255)*.11>150?'#111':'#fff'}
